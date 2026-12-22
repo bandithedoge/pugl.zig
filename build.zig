@@ -46,12 +46,50 @@ pub fn build(b: *std.Build) !void {
 
     const pugl_dep = b.dependency("pugl", .{});
 
+    var c_header_writer = std.Io.Writer.Allocating.init(b.allocator);
+    const w = &c_header_writer.writer;
+
+    try w.writeAll(
+        \\#include "pugl/pugl.h"
+        \\
+    );
+    if (options.backend_opengl) try w.writeAll(
+        \\#include "pugl/gl.h"
+        \\
+    );
+    if (options.backend_vulkan) try w.writeAll(
+        \\#include "pugl/vulkan.h"
+        \\
+    );
+    if (options.backend_cairo) try w.writeAll(
+        \\#include "pugl/cairo.h"
+        \\
+    );
+    if (options.backend_stub) try w.writeAll(
+        \\#include "pugl/stub.h"
+        \\
+    );
+
+    try w.flush();
+
+    const c_header = b.addWriteFile("pugl.h", try c_header_writer.toOwnedSlice());
+
     const translate_c = b.dependency("translate_c", .{});
 
     const pugl_c = Translator.init(translate_c, .{
         .target = target,
         .optimize = optimize,
-        .c_source_file = pugl_dep.path("include/pugl/pugl.h"),
+        .c_source_file = c_header.getDirectory().path(b, "pugl.h"),
+
+        .extra_args = if (options.backend_opengl)
+            &.{"-DPUGL_NO_INCLUDE_GL_H=1"}
+        else
+            &.{},
+
+        .link_system_libs = if (options.backend_vulkan)
+            &.{.{ .name = "vulkan" }}
+        else
+            &.{},
     });
     pugl_c.addIncludePath(pugl_dep.path("include"));
 
@@ -175,19 +213,10 @@ pub fn build(b: *std.Build) !void {
 
         pugl.addCSourceFile(.{ .file = pugl_dep.path(b.fmt("src/{s}_gl.{s}", .{ @tagName(platform), c_src_ext })) });
 
-        const opengl_c = Translator.init(translate_c, .{
-            .target = target,
-            .optimize = optimize,
-            .c_source_file = pugl_dep.path("include/pugl/gl.h"),
-        });
-        opengl_c.addIncludePath(pugl_dep.path("include"));
-        opengl_c.defineCMacro("PUGL_NO_INCLUDE_GL_H", "1");
-
-        const opengl_module = b.addModule("backend_opengl", .{
+        _ = b.addModule("backend_opengl", .{
             .root_source_file = b.path("src/backend/opengl.zig"),
             .imports = backend_imports,
         });
-        opengl_module.addImport("opengl_c", opengl_c.mod);
 
         try tests.appendSlice(b.allocator, &.{
             "gl",
@@ -209,18 +238,10 @@ pub fn build(b: *std.Build) !void {
             pugl.linkFramework("QuartzCore", .{});
         }
 
-        const vulkan_c = Translator.init(translate_c, .{
-            .target = target,
-            .optimize = optimize,
-            .c_source_file = pugl_dep.path("include/pugl/vulkan.h"),
-        });
-        vulkan_c.addIncludePath(pugl_dep.path("include"));
-
-        const vulkan_module = b.addModule("backend_vulkan", .{
+        _ = b.addModule("backend_vulkan", .{
             .root_source_file = b.path("src/backend/vulkan.zig"),
             .imports = backend_imports,
         });
-        vulkan_module.addImport("vulkan_c", vulkan_c.mod);
 
         try tests.append(b.allocator, "vulkan");
     }
@@ -247,18 +268,10 @@ pub fn build(b: *std.Build) !void {
             .flags = c_flags.items,
         });
 
-        const cairo_c = Translator.init(translate_c, .{
-            .target = target,
-            .optimize = optimize,
-            .c_source_file = pugl_dep.path("include/pugl/cairo.h"),
-        });
-        cairo_c.addIncludePath(pugl_dep.path("include"));
-
         const cairo_module = b.addModule("backend_cairo", .{
             .root_source_file = b.path("src/backend/cairo.zig"),
             .imports = backend_imports,
         });
-        cairo_module.addImport("cairo_c", cairo_c.mod);
         cairo_module.linkLibrary(lib);
 
         try tests.append(b.allocator, "cairo");
@@ -270,18 +283,10 @@ pub fn build(b: *std.Build) !void {
             .flags = c_flags.items,
         });
 
-        const stub_c = b.addTranslateC(.{
-            .target = target,
-            .optimize = optimize,
-            .root_source_file = pugl_dep.path("include/pugl/stub.h"),
-        });
-        stub_c.addIncludePath(pugl_dep.path("include"));
-
-        const stub_module = b.addModule("backend_stub", .{
+        _ = b.addModule("backend_stub", .{
             .root_source_file = b.path("src/backend/stub.zig"),
             .imports = backend_imports,
         });
-        stub_module.addImport("stub_c", stub_c.createModule());
 
         try tests.appendSlice(b.allocator, &.{
             "cursor",

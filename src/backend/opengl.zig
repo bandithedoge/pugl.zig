@@ -2,14 +2,12 @@
 
 const pugl = @import("pugl");
 const errFromStatus = pugl.utils.errFromStatus;
-const pugl_c = @import("c");
-
-const c = @import("opengl_c");
+const c = @import("c");
 
 const Gl = @This();
 
-parent_view: *pugl_c.PuglView,
-backend: *const pugl_c.PuglBackend,
+parent_view: *c.PuglView,
+backend: *const c.PuglBackend,
 
 pub fn init(view: pugl.View) Gl {
     return .{

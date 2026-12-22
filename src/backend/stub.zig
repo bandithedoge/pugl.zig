@@ -4,13 +4,11 @@
 
 const pugl = @import("pugl");
 const errFromStatus = pugl.utils.errFromStatus;
-const pugl_c = @import("c");
-
-const c = @import("stub_c");
+const c = @import("c");
 
 const Stub = @This();
 
-backend: *const pugl_c.PuglBackend,
+backend: *const c.PuglBackend,
 
 pub fn init() Stub {
     return .{

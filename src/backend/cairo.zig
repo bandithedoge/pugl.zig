@@ -1,12 +1,10 @@
 //! Cairo graphics support.
 
-const pugl_c = @import("c");
-
-const c = @import("cairo_c");
+const c = @import("c");
 
 const Cairo = @This();
 
-backend: *const pugl_c.PuglBackend,
+backend: *const c.PuglBackend,
 
 pub fn init() Cairo {
     return .{

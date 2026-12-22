@@ -7,14 +7,12 @@
 
 const pugl = @import("pugl");
 const errFromStatus = pugl.utils.errFromStatus;
-const pugl_c = @import("c");
-
-const c = @import("vulkan_c");
+const c = @import("c");
 
 const Vulkan = @This();
 
 parent_view: *const pugl.View,
-backend: *const pugl_c.PuglBackend,
+backend: *const c.PuglBackend,
 vulkan_loader: *c.PuglVulkanLoader,
 
 /// This dynamically loads the Vulkan library and gets the load functions from it.
